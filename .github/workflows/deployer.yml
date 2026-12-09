@@ -1,0 +1,63 @@
+# Construit et publie le site sur Cloudflare Pages : pages communes, radar et API (/api).
+# Se lance à chaque push sur la branche principale, après chaque import mensuel, ou à la main.
+name: Déployer le site
+
+on:
+  push:
+    branches: [ccr-10275f2b-onh71o]
+  workflow_run:
+    workflows: [Import mensuel]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency: deploiement
+
+jobs:
+  deployer:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DEPARTEMENTS: ${{ vars.DEPARTEMENTS || '88' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://immoclair.pages.dev' }}
+      PROJET: immoclair
+      BRANCHE: ccr-10275f2b-onh71o
+    steps:
+      - name: Vérifier les secrets
+        id: verif
+        run: |
+          manque=""
+          for s in DATABASE_URL CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do [ -n "${!s}" ] || manque="$manque $s"; done
+          if [ -n "$manque" ]; then
+            echo "::warning::Déploiement ignoré, secrets GitHub manquants :$manque"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.verif.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.verif.outputs.ok == 'true'
+        with: { node-version: 22, cache: npm }
+      - if: steps.verif.outputs.ok == 'true'
+        run: npm ci
+      - if: steps.verif.outputs.ok == 'true'
+        run: npm test
+      - name: Construire le site
+        if: steps.verif.outputs.ok == 'true'
+        run: npm run build:site
+      - name: Créer le projet Pages s'il n'existe pas
+        if: steps.verif.outputs.ok == 'true'
+        working-directory: apps/seo
+        run: npx wrangler pages project create "$PROJET" --production-branch "$BRANCHE" || echo "Projet déjà existant"
+      - name: Transmettre DATABASE_URL à l'API
+        if: steps.verif.outputs.ok == 'true'
+        working-directory: apps/seo
+        run: printf '%s' "$DATABASE_URL" | npx wrangler pages secret put DATABASE_URL --project-name "$PROJET"
+      - name: Publier
+        if: steps.verif.outputs.ok == 'true'
+        working-directory: apps/seo
+        run: npx wrangler pages deploy dist --project-name "$PROJET" --branch "$BRANCHE" --commit-dirty=true

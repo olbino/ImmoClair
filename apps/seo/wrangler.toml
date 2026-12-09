@@ -1,0 +1,5 @@
+# Projet Cloudflare Pages : pages statiques (Astro) + radar (/radar/) + API (/api/*, Pages Functions).
+name = "immoclair"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]

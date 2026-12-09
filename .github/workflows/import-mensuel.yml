@@ -28,8 +28,4 @@ jobs:
       - run: npm ci
       - run: npm run db:migrate
       - run: npm run import -w @immoclair/importers -- ${{ inputs.etape || 'tout' }}
-      - name: Reconstruire le site (pages communes)
-        env:
-          DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK }}
-        run: |
-          if [ -n "$DEPLOY_HOOK" ]; then curl -fsS -X POST "$DEPLOY_HOOK"; else echo "Pas de deploy hook configuré"; fi
+# Le site est reconstruit ensuite par le workflow « Déployer le site » (déclenché à la fin de celui-ci).

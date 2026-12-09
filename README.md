@@ -8,7 +8,7 @@ Ce dépôt contient la **phase 1 : le Radar de voisinage sur les Vosges (88)**.
 | Dossier | Rôle | Technologie |
 | --- | --- | --- |
 | `apps/web` | Radar : recherche d'adresse, carte, liste des projets, risques, prix | React + Vite + TypeScript + Tailwind, Leaflet |
-| `apps/api` | API `/api/radar` et `/api/communes/:slug` | Cloudflare Worker (Hono) + Neon |
+| `apps/api` | API `/api/radar` et `/api/communes/:slug`, servie sous `/api` du site | Hono + Neon, sur Cloudflare (Pages Functions) |
 | `apps/seo` | Pages statiques par commune, sitemap, accueil | Astro |
 | `packages/importers` | Imports Sitadel, DVF, Géorisques, communes + géocodage | Node (scripts) |
 | `packages/db/migrations` | Schéma Postgres + PostGIS | SQL |
@@ -78,11 +78,25 @@ Règles de qualité appliquées :
 
 ## Déploiement
 
-1. **API** : `cd apps/api`, `npx wrangler secret put DATABASE_URL`, puis `npx wrangler deploy`.
-   Mettre à jour `ORIGINES` dans `wrangler.toml` avec le domaine du site.
-2. **Site** : projet Cloudflare Pages relié au dépôt, commande de build `npm run build:site`,
-   dossier de sortie `apps/seo/dist`, variables `DATABASE_URL` et `VITE_API_URL` (URL du Worker).
-3. **Import mensuel** : dans GitHub, ajouter le secret `DATABASE_URL` et, pour reconstruire les pages après l'import, le secret `CLOUDFLARE_PAGES_DEPLOY_HOOK`.
+Tout passe par GitHub Actions, sans PC :
+
+- **« Déployer le site »** (`.github/workflows/deployer.yml`) construit les pages communes et le radar, puis publie
+  le tout sur Cloudflare Pages. L'API est servie par le même site sous `/api` (Pages Functions, qui sont des Workers),
+  donc une seule adresse et pas de CORS. Il se lance à chaque push, après chaque import mensuel, ou à la main.
+- **« Import mensuel »** met à jour les données le 8 de chaque mois, puis déclenche le déploiement.
+
+Secrets GitHub nécessaires (Settings → Secrets and variables → Actions) :
+
+| Secret | Contenu |
+| --- | --- |
+| `DATABASE_URL` | Chaîne de connexion Neon (sans `-pooler`) |
+| `CLOUDFLARE_API_TOKEN` | Jeton API Cloudflare avec la permission *Account → Cloudflare Pages → Edit* |
+| `CLOUDFLARE_ACCOUNT_ID` | Identifiant du compte Cloudflare |
+
+Variable facultative `SITE_URL` (adresse publique du site, pour le sitemap et les liens canoniques),
+par défaut `https://immoclair.pages.dev`.
+
+Le dossier `apps/api` garde un `wrangler.toml` pour publier l'API comme Worker séparé si besoin.
 
 ## Écarts avec le cahier des charges
 

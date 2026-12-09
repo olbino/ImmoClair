@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 import { neon } from '@neondatabase/serverless';
 import { lireParamsRadar, mediane } from './params';
 
-type Env = { DATABASE_URL: string; ORIGINES: string };
+type Env = { DATABASE_URL: string; ORIGINES?: string };
 
 /** Requête SQL en gabarit (tagged template) qui renvoie des lignes. Neon en production, Postgres local en test. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -12,8 +12,12 @@ export type Sql = (textes: TemplateStringsArray, ...valeurs: unknown[]) => Promi
 export function creerApp(fabriqueSql: (env: Env) => Sql) {
   const app = new Hono<{ Bindings: Env }>();
 
+  // CORS seulement si l'API est servie depuis un autre domaine que le site (Worker séparé).
+  // Servie par les Pages Functions du site, elle est sur la même origine et ORIGINES est absent.
   app.use('/api/*', (c, next) =>
-    cors({ origin: c.env.ORIGINES.split(',').map((o) => o.trim()), allowMethods: ['GET'] })(c, next),
+    c.env.ORIGINES
+      ? cors({ origin: c.env.ORIGINES.split(',').map((o) => o.trim()), allowMethods: ['GET'] })(c, next)
+      : next(),
   );
 
   app.get('/api/sante', (c) => c.json({ ok: true }));
