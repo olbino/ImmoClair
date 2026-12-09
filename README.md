@@ -35,7 +35,7 @@ npm run db:migrate
 npm run import:communes
 npm run import:georisques
 npm run import:dvf
-npm run import:sitadel     # nécessite SITADEL_URLS dans .env (voir plus bas)
+npm run import:sitadel
 ```
 
 Les scripts d'import lisent `.env` à la racine du dépôt.
@@ -61,14 +61,13 @@ Le test d'intégration de l'API tourne si `TEST_DATABASE_URL` pointe vers une ba
 | Communes | geo.api.gouv.fr | API, par département |
 | Risques par commune | API Géorisques v1 (GASPAR, radon, sismicité, CatNat) | API, commune par commune |
 | Prix de vente | DVF géolocalisées (`files.data.gouv.fr/geo-dvf`) | CSV par année et département |
-| Permis | Sitadel, liste des autorisations d'urbanisme (SDES) | CSV national, filtré sur les départements |
+| Permis | Sitadel, liste des autorisations d'urbanisme (SDES) | CSV DiDo filtré par département côté serveur |
 | Géocodage | Géoplateforme IGN (`data.geopf.fr/geocodage`) | Endpoint CSV par lots, filtré par code INSEE |
 
-**Sitadel** : les liens des fichiers changent à chaque publication. Copiez-les depuis la page du jeu de données
-« Liste des autorisations d'urbanisme » sur data.gouv.fr (logements, locaux, aménager, démolir) dans `SITADEL_URLS`,
-séparés par des virgules. Si un fichier est en Latin-1, ajoutez `SITADEL_ENCODAGE=latin1`.
-Les noms de colonnes sont reconnus via une liste d'alias (`packages/importers/src/sitadel.ts`) ; si une colonne
-obligatoire manque, l'import s'arrête et affiche les en-têtes réels du fichier pour compléter la liste.
+**Sitadel** : l'import trouve tout seul les liens à jour des 4 fichiers (logements, locaux, aménager, démolir)
+dans le jeu de données du SDES sur data.gouv.fr, et demande à l'API DiDo du SDES de ne renvoyer que les départements
+voulus (`DEP_CODE=eq:88`) : environ 5 Mo pour les Vosges au lieu de plusieurs centaines. Le format a été vérifié sur
+les fichiers de décembre 2026 (UTF-8, séparateur `;`). Pour imposer d'autres liens, renseigner `SITADEL_URLS`.
 
 Règles de qualité appliquées :
 
@@ -83,13 +82,12 @@ Règles de qualité appliquées :
    Mettre à jour `ORIGINES` dans `wrangler.toml` avec le domaine du site.
 2. **Site** : projet Cloudflare Pages relié au dépôt, commande de build `npm run build:site`,
    dossier de sortie `apps/seo/dist`, variables `DATABASE_URL` et `VITE_API_URL` (URL du Worker).
-3. **Import mensuel** : dans GitHub, ajouter le secret `DATABASE_URL`, la variable `SITADEL_URLS`
-   et, pour reconstruire les pages après l'import, le secret `CLOUDFLARE_PAGES_DEPLOY_HOOK`.
+3. **Import mensuel** : dans GitHub, ajouter le secret `DATABASE_URL` et, pour reconstruire les pages après l'import, le secret `CLOUDFLARE_PAGES_DEPLOY_HOOK`.
 
 ## Écarts avec le cahier des charges
 
-- **Imports dans GitHub Actions au lieu de Workers + Cron Triggers.** Le fichier Sitadel national pèse plusieurs
-  centaines de Mo ; un Worker gratuit est limité à 128 Mo de mémoire et 10 ms de CPU par exécution.
+- **Imports dans GitHub Actions au lieu de Workers + Cron Triggers.** Un Worker gratuit est limité à 10 ms de CPU
+  par exécution, trop peu pour lire des CSV et géocoder des milliers d'adresses.
   GitHub Actions est gratuit pour cet usage et écrit directement dans Neon.
 - **Géocodeur de la Géoplateforme** à la place de `api-adresse.data.gouv.fr`, qui a été remplacé.
 
@@ -98,4 +96,4 @@ Règles de qualité appliquées :
 - Comptes utilisateurs (Better Auth géré par Neon) et alerte email sur une adresse suivie (table `alertes` prête).
 - Score de voisinage A à E.
 - Calques zonage PLU (Géoportail de l'Urbanisme) et bruit.
-- Vérifier, sur les vrais fichiers, la licence, le format et les noms de colonnes de chaque source.
+- Vérifier le format réel des réponses Géorisques et du géocodeur (Sitadel et DVF sont vérifiés).

@@ -1,6 +1,6 @@
 # Import mensuel des données publiques dans Neon, puis reconstruction des pages communes.
-# Les imports tournent ici plutôt que dans un Worker : le fichier Sitadel national pèse plusieurs centaines de Mo,
-# au-delà de la mémoire (128 Mo) et du temps CPU (10 ms) d'un Worker gratuit.
+# Les imports tournent ici plutôt que dans un Worker : lire les CSV et géocoder des milliers d adresses
+# dépasse le temps CPU (10 ms) d un Worker gratuit.
 name: Import mensuel
 
 on:
@@ -20,7 +20,7 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DEPARTEMENTS: ${{ vars.DEPARTEMENTS || '88' }}
       DVF_ANNEES: ${{ vars.DVF_ANNEES || '2022,2023,2024,2025' }}
-      SITADEL_URLS: ${{ vars.SITADEL_URLS }}
+      SITADEL_URLS: ${{ vars.SITADEL_URLS }}   # facultatif : liens trouvés automatiquement sinon
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -25,8 +25,15 @@ export async function geocoder(adresses: AdresseAGeocoder[], taille = 2000): Pro
     form.append('data', new Blob([csv], { type: 'text/csv' }), 'adresses.csv');
     form.append('columns', 'adresse');
     form.append('citycode', 'citycode');
-    const rep = await recuperer(`${config.geocodeurUrl}/search/csv`, { method: 'POST', body: form });
-    const lignes = parse(await rep.text(), { columns: true, bom: true }) as Record<string, string>[];
+    let lignes: Record<string, string>[];
+    try {
+      const rep = await recuperer(`${config.geocodeurUrl}/search/csv`, { method: 'POST', body: form });
+      lignes = parse(await rep.text(), { columns: true, bom: true }) as Record<string, string>[];
+    } catch (e) {
+      // Un lot en échec ne bloque pas l'import : ses permis seront rattachés à leur commune.
+      console.warn(`  géocodage du lot ${i / taille + 1} en échec : ${e instanceof Error ? e.message : e}`);
+      continue;
+    }
     for (const l of lignes) {
       const score = Number(l.result_score);
       const lon = Number(l.longitude);

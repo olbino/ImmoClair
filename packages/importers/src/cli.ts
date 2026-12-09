@@ -3,7 +3,6 @@ import { importerCommunes } from './communes.js';
 import { importerGeorisques } from './georisques.js';
 import { importerDvf } from './dvf.js';
 import { importerSitadel } from './sitadel.js';
-import { config } from './config.js';
 
 const etapes = {
   communes: importerCommunes,
@@ -28,10 +27,6 @@ if (!aLancer) {
 let code = 0;
 try {
   for (const e of aLancer) {
-    if (e === 'sitadel' && demande === 'tout' && !config.sitadelUrls.length) {
-      console.warn('\n=== Import sitadel ignoré : SITADEL_URLS est vide ===');
-      continue;
-    }
     console.log(`\n=== Import ${e} ===`);
     await etapes[e]();
   }
