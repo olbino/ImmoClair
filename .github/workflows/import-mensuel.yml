@@ -1,0 +1,35 @@
+# Import mensuel des données publiques dans Neon, puis reconstruction des pages communes.
+# Les imports tournent ici plutôt que dans un Worker : le fichier Sitadel national pèse plusieurs centaines de Mo,
+# au-delà de la mémoire (128 Mo) et du temps CPU (10 ms) d'un Worker gratuit.
+name: Import mensuel
+
+on:
+  schedule:
+    - cron: '17 3 8 * *'   # le 8 de chaque mois à 3 h 17 UTC
+  workflow_dispatch:
+    inputs:
+      etape:
+        description: 'communes, georisques, dvf, sitadel ou tout'
+        default: 'tout'
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DEPARTEMENTS: ${{ vars.DEPARTEMENTS || '88' }}
+      DVF_ANNEES: ${{ vars.DVF_ANNEES || '2022,2023,2024,2025' }}
+      SITADEL_URLS: ${{ vars.SITADEL_URLS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run import -w @immoclair/importers -- ${{ inputs.etape || 'tout' }}
+      - name: Reconstruire le site (pages communes)
+        env:
+          DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then curl -fsS -X POST "$DEPLOY_HOOK"; else echo "Pas de deploy hook configuré"; fi

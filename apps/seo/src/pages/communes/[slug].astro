@@ -1,0 +1,94 @@
+---
+import Base from '../../layouts/Base.astro';
+import CarteCommune from '../../components/CarteCommune.astro';
+import { communes, detailCommune, NOMS_DEPARTEMENTS, type Commune } from '../../lib/db';
+import { LIBELLES_DAU, fmtDate, fmtEuros, fmtNombre, lienRadar } from '../../lib/format';
+
+export async function getStaticPaths() {
+  return (await communes()).map((c) => ({ params: { slug: c.slug }, props: { commune: c } }));
+}
+
+const { commune } = Astro.props as { commune: Commune };
+const { projets, risques, voisines } = await detailCommune(commune.code_insee);
+const dep = NOMS_DEPARTEMENTS[commune.departement] ?? commune.departement;
+const n = Number(commune.permis_12_mois);
+const titre = `Permis de construire et projets à ${commune.nom} (${commune.departement})`;
+const phrase = n === 0
+  ? `Aucune autorisation d'urbanisme n'a été délivrée à ${commune.nom} au cours des 12 derniers mois.`
+  : `${n} autorisation${n > 1 ? 's' : ''} d'urbanisme ${n > 1 ? 'ont été délivrées' : 'a été délivrée'} à ${commune.nom} au cours des 12 derniers mois.`;
+const description = `${n} autorisation${n > 1 ? 's' : ''} d'urbanisme en 12 mois à ${commune.nom}, risques naturels et prix de vente réels au m². Données publiques mises à jour chaque mois.`;
+const points = projets
+  .filter((p) => p.lat != null && p.lon != null && p.precision_geo !== 'commune')
+  .map((p) => ({ lat: p.lat!, lon: p.lon!, titre: `${LIBELLES_DAU[p.type_dau] ?? p.type_dau} — ${p.adresse ?? ''}` }));
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Place',
+  name: commune.nom,
+  address: { '@type': 'PostalAddress', addressLocality: commune.nom, addressRegion: dep, addressCountry: 'FR' },
+  ...(commune.lat != null && { geo: { '@type': 'GeoCoordinates', latitude: commune.lat, longitude: commune.lon } }),
+};
+---
+<Base titre={titre} description={description} jsonLd={jsonLd}>
+  <nav class="text-sm text-slate-500"><a href="/communes/" class="hover:underline">{dep}</a> › {commune.nom}</nav>
+  <h1 class="mt-2 text-3xl font-bold tracking-tight">{titre}</h1>
+  <p class="mt-3 text-lg text-slate-700">{phrase}</p>
+
+  <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div class="rounded-lg border border-slate-200 bg-white p-3"><div class="text-xs text-slate-500">Permis (12 mois)</div><div class="text-xl font-semibold">{n}</div></div>
+    <div class="rounded-lg border border-slate-200 bg-white p-3"><div class="text-xs text-slate-500">Population</div><div class="text-xl font-semibold">{fmtNombre(commune.population)}</div></div>
+    <div class="rounded-lg border border-slate-200 bg-white p-3"><div class="text-xs text-slate-500">Maison, prix médian</div><div class="text-xl font-semibold">{commune.prix_m2_maison ? `${fmtEuros(commune.prix_m2_maison)}/m²` : '—'}</div></div>
+    <div class="rounded-lg border border-slate-200 bg-white p-3"><div class="text-xs text-slate-500">Appartement, prix médian</div><div class="text-xl font-semibold">{commune.prix_m2_appartement ? `${fmtEuros(commune.prix_m2_appartement)}/m²` : '—'}</div></div>
+  </div>
+  <p class="mt-1 text-xs text-slate-500">Prix médians au m² sur les ventes DVF des 24 derniers mois.</p>
+
+  <a href={lienRadar(commune.nom, commune.lat, commune.lon)}
+     class="mt-6 inline-block rounded-lg bg-blue-700 px-5 py-3 font-medium text-white hover:bg-blue-800">
+    Voir ce qui se construit autour d'une adresse à {commune.nom}
+  </a>
+
+  {commune.lat != null && commune.lon != null && (
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold">Carte des projets récents</h2>
+      <div class="mt-3"><CarteCommune lat={commune.lat} lon={commune.lon} points={points} /></div>
+    </section>
+  )}
+
+  <section class="mt-10">
+    <h2 class="text-xl font-semibold">Projets récents à {commune.nom}</h2>
+    {projets.length === 0 ? <p class="mt-2 text-slate-600">Aucune autorisation d'urbanisme recensée.</p> : (
+      <ul class="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        {projets.map((p) => (
+          <li class="p-3 text-sm">
+            <div class="font-medium">{LIBELLES_DAU[p.type_dau] ?? p.type_dau}{p.nb_logements ? ` · ${p.nb_logements} logement${p.nb_logements > 1 ? 's' : ''}` : ''}{p.surface_m2 ? ` · ${fmtNombre(p.surface_m2)} m²` : ''}</div>
+            <div class="text-slate-600">{[p.nature_projet, p.destination].filter(Boolean).join(' · ')}</div>
+            <div class="text-xs text-slate-500">{p.adresse ?? 'Adresse non renseignée'} · {p.etat ?? 'Statut inconnu'} le {fmtDate(p.date_autorisation)}</div>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  <section class="mt-10">
+    <h2 class="text-xl font-semibold">Risques naturels et technologiques</h2>
+    {risques.length === 0 ? <p class="mt-2 text-slate-600">Aucun risque recensé par Géorisques.</p> : (
+      <ul class="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
+        {risques.map((r) => <li class="flex justify-between gap-3 p-3"><span>{r.libelle}</span>{r.niveau && <span class="font-medium">{r.niveau}</span>}</li>)}
+      </ul>
+    )}
+  </section>
+
+  <section class="mt-10 rounded-lg border border-blue-200 bg-blue-50 p-5">
+    <h2 class="text-lg font-semibold">Vous achetez à {commune.nom} ?</h2>
+    <p class="mt-1 text-slate-700">Déposez les PV d'assemblée générale, le DPE et le pré-état daté : ImmoClair les lit pour vous et liste les risques, les travaux et les questions à poser avant de signer.</p>
+    <a href="/analyse/" class="mt-3 inline-block font-medium text-blue-800 underline">Analysez un bien dans cette commune</a>
+  </section>
+
+  {voisines.length > 0 && (
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold">Communes voisines</h2>
+      <ul class="mt-3 flex flex-wrap gap-2 text-sm">
+        {voisines.map((v) => <li><a href={`/communes/${v.slug}/`} class="inline-block rounded-full border border-slate-300 bg-white px-3 py-1 hover:border-slate-400">{v.nom}</a></li>)}
+      </ul>
+    </section>
+  )}
+</Base>

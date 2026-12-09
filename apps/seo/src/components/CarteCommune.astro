@@ -1,0 +1,19 @@
+---
+interface Props { lat: number; lon: number; points: { lat: number; lon: number; titre: string }[] }
+const { lat, lon, points } = Astro.props;
+---
+<div id="carte-commune" class="h-72 w-full rounded-lg border border-slate-200"
+  data-lat={lat} data-lon={lon} data-points={JSON.stringify(points)}></div>
+<script>
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
+  const el = document.getElementById('carte-commune')!;
+  const carte = L.map(el, { scrollWheelZoom: false }).setView([Number(el.dataset.lat), Number(el.dataset.lon)], 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; contributeurs OpenStreetMap',
+  }).addTo(carte);
+  for (const p of JSON.parse(el.dataset.points ?? '[]') as { lat: number; lon: number; titre: string }[]) {
+    L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 0.95 })
+      .bindPopup(p.titre).addTo(carte);
+  }
+</script>

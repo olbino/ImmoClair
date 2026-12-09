@@ -1,0 +1,17 @@
+---
+import Base from '../../layouts/Base.astro';
+import { communes, NOMS_DEPARTEMENTS } from '../../lib/db';
+const liste = await communes();
+const parDep = Map.groupBy(liste, (c) => c.departement);
+---
+<Base titre="Permis de construire par commune — ImmoClair" description="Projets de construction, risques et prix réels pour chaque commune, mis à jour chaque mois à partir des données publiques.">
+  <h1 class="text-3xl font-bold tracking-tight">Projets et permis de construire par commune</h1>
+  {[...parDep].map(([dep, cs]) => (
+    <section class="mt-8">
+      <h2 class="text-xl font-semibold">{NOMS_DEPARTEMENTS[dep] ?? dep} ({dep})</h2>
+      <ul class="mt-3 columns-2 gap-6 text-sm sm:columns-3">
+        {cs.map((c) => <li class="py-0.5"><a href={`/communes/${c.slug}/`} class="hover:underline">{c.nom}</a> <span class="text-slate-400">{Number(c.permis_12_mois)}</span></li>)}
+      </ul>
+    </section>
+  ))}
+</Base>

@@ -1,0 +1,1 @@
+DATABASE_URL=postgresql://utilisateur:motdepasse@ep-xxxx.eu-central-1.aws.neon.tech/immoclair?sslmode=require

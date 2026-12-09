@@ -1,0 +1,20 @@
+{
+  "name": "@immoclair/importers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
+    "import": "tsx --env-file-if-exists=../../.env src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "csv-parse": "^7.0.3",
+    "postgres": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

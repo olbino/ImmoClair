@@ -1,0 +1,27 @@
+{
+  "name": "immoclair",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @immoclair/web",
+    "dev:api": "npm run dev -w @immoclair/api",
+    "dev:seo": "npm run dev -w @immoclair/seo",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate": "npm run migrate -w @immoclair/importers",
+    "import:communes": "npm run import -w @immoclair/importers -- communes",
+    "import:georisques": "npm run import -w @immoclair/importers -- georisques",
+    "import:dvf": "npm run import -w @immoclair/importers -- dvf",
+    "import:sitadel": "npm run import -w @immoclair/importers -- sitadel",
+    "import:tout": "npm run import -w @immoclair/importers -- tout",
+    "build:site": "npm run build -w @immoclair/web && npm run build -w @immoclair/seo && node scripts/assembler-site.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

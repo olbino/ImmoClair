@@ -1,0 +1,11 @@
+name = "immoclair-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Origines autorisées à appeler l'API (site React et pages SEO), séparées par des virgules.
+ORIGINES = "http://localhost:5173,http://localhost:4321,https://immoclair.fr"
+
+# DATABASE_URL est un secret : `npx wrangler secret put DATABASE_URL` (prod)
+# et fichier .dev.vars (local), jamais dans ce fichier.

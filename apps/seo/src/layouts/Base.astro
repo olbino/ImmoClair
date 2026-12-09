@@ -1,0 +1,37 @@
+---
+import '../styles/global.css';
+interface Props { titre: string; description: string; jsonLd?: object }
+const { titre, description, jsonLd } = Astro.props;
+const canonique = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titre}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonique} />
+    <meta property="og:title" content={titre} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonique} />
+    <meta property="og:locale" content="fr_FR" />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+  </head>
+  <body class="bg-slate-50 text-slate-900">
+    <header class="border-b border-slate-200 bg-white">
+      <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+        <a href="/" class="text-lg font-bold tracking-tight">Immo<span class="text-blue-700">Clair</span></a>
+        <nav class="flex gap-4 text-sm">
+          <a href="/radar/" class="hover:underline">Radar de voisinage</a>
+          <a href="/communes/" class="hover:underline">Communes</a>
+        </nav>
+      </div>
+    </header>
+    <main class="mx-auto max-w-4xl px-4 py-8"><slot /></main>
+    <footer class="mx-auto max-w-4xl px-4 pb-10 text-xs leading-relaxed text-slate-500">
+      Sources : Sitadel (SDES), DVF géolocalisées (DGFiP / Etalab), Géorisques, geo.api.gouv.fr — Licence Ouverte Etalab.
+      Fond de carte © contributeurs OpenStreetMap (ODbL). Informations indicatives, sans valeur de conseil juridique.
+    </footer>
+  </body>
+</html>
