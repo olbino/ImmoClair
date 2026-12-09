@@ -6,36 +6,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Chercher les jeux de données
+      - name: Fichiers du jeu SDES
         run: |
-          for q in "autorisations urbanisme sitadel" "liste permis de construire" "sitadel"; do
-            echo "=== Recherche : $q"
-            curl -fsS "https://www.data.gouv.fr/api/1/datasets/?q=$(echo $q | sed 's/ /+/g')&page_size=8" \
-              | jq -r '.data[] | "\(.id) | \(.slug) | \(.title) | \(.organization.name // "-") | maj \(.last_update) | \(.resources|length) fichiers"'
-          done
-      - name: Détail des fichiers des jeux pertinents
+          curl -fsS "https://www.data.gouv.fr/api/1/datasets/689c42fa521ccf80ce954f83/" > d.json
+          jq -r '"TITRE: \(.title)\nSLUG: \(.slug)\nMAJ: \(.last_update)"' d.json
+          jq -r '.resources[] | "- \(.id) | \(.title) | format=\(.format) | mime=\(.mime) | taille=\(.filesize) | maj=\(.last_modified) | type=\(.type)\n    \(.url)"' d.json
+      - name: En-têtes et premières lignes
         run: |
-          curl -fsS "https://www.data.gouv.fr/api/1/datasets/?q=autorisations+urbanisme+sitadel&page_size=8" > ds.json
-          jq -r '.data[] | select((.title|ascii_downcase) | test("autorisation|permis")) | .id' ds.json | head -4 | while read id; do
-            echo "=================== Jeu $id"
-            curl -fsS "https://www.data.gouv.fr/api/1/datasets/$id/" > d.json
-            jq -r '"TITRE: \(.title)\nSLUG: \(.slug)\nORGA: \(.organization.name // "-")"' d.json
-            jq -r '.resources[] | "- \(.id) | \(.title) | format=\(.format) | mime=\(.mime) | taille=\(.filesize) | maj=\(.last_modified) | type=\(.type)\n    \(.url)"' d.json
-          done
-      - name: En-têtes des fichiers
-        run: |
-          curl -fsS "https://www.data.gouv.fr/api/1/datasets/?q=autorisations+urbanisme+sitadel&page_size=8" > ds.json
-          jq -r '.data[] | select((.title|ascii_downcase) | test("autorisation|permis")) | .id' ds.json | head -4 | while read id; do
-            curl -fsS "https://www.data.gouv.fr/api/1/datasets/$id/" | jq -r '.resources[] | select(.type=="main") | "\(.format)\t\(.url)"' | head -8
-          done | sort -u > ressources.tsv
-          cat ressources.tsv
-          while IFS=$'\t' read fmt url; do
-            echo "=================== $url"
+          jq -r '.resources[] | "\(.format)\t\(.url)\t\(.title)"' d.json > r.tsv
+          while IFS=$'\t' read fmt url titre; do
+            echo "=================== $titre"
+            echo "$url"
             rm -rf f && mkdir f
             if echo "$fmt $url" | grep -qi zip; then
-              curl -fsSL "$url" -o f/a.zip && unzip -l f/a.zip && unzip -o -q f/a.zip -d f/x && for c in f/x/*; do
-                echo "--- $c"; file "$c"; head -c 3000 "$c" | head -3; done
+              curl -fsSL "$url" -o f/a.zip && unzip -l f/a.zip | head -8 && unzip -o -q f/a.zip -d f/x && for c in f/x/*; do
+                echo "--- $c"; file "$c"; head -c 4000 "$c" | head -2; done
             else
-              curl -fsSL -r 0-6000 "$url" -o f/a.csv; file f/a.csv; head -3 f/a.csv
+              curl -fsSL -r 0-4000 "$url" -o f/a; file f/a; head -2 f/a
             fi
-          done < ressources.tsv
+          done < r.tsv
